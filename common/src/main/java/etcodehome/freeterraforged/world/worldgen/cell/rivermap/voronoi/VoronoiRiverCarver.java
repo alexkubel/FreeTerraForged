@@ -484,6 +484,40 @@ public final class VoronoiRiverCarver {
 
         int ri0 = bestRawSeg >= 0 ? bestRawSeg : bestSeg;
         float localWaterY = Math.max(waterLevel, lerp(fp.waterY[ri0], fp.waterY[ri0 + 1], bestRawT));
+        // On sloping floodplains with curved meanders, smoothly softmin-blend waterY across
+        // nearly-tied segments (vanishing near the river centerline) so crossing a U-bend's
+        // Voronoi medial axis never produces a step cliff across the floodplain bench or bluffs.
+        if (n > 2 && bestDist > 6.0F && Math.abs(fp.waterY[0] - fp.waterY[n - 1]) > levels.unit * 1.0F) {
+            float softScale = Math.clamp(bestDist * 0.22F, 6.0F, 28.0F);
+            float invScale = 1.0F / softScale;
+            float wSum = 0.0F;
+            float wySum = 0.0F;
+            for (int i = 1; i < n; i++) {
+                float ax = xs[i - 1], az = zs[i - 1];
+                float dx = xs[i] - ax, dz = zs[i] - az;
+                float lenSq = dx * dx + dz * dz;
+                float t = lenSq < 1.0e-5F ? 0.0F : NoiseUtil.clamp(((wx - ax) * dx + (wz - az) * dz) / lenSq, 0.0F, 1.0F);
+                float ex = wx - (ax + t * dx);
+                float ez = wz - (az + t * dz);
+                float d2 = ex * ex + ez * ez;
+                if (d2 >= maxInfSq) continue;
+                float baseHW = lerp(fp.halfWidth[i - 1], fp.halfWidth[i], t);
+                if (baseHW <= 0.01F) continue;
+                float segBenchR = Math.min(maxBenchR, baseHW * benchMod);
+                float sd = (float) Math.sqrt(d2) - segBenchR;
+                float delta = Math.max(0.0F, sd - bestSd) * invScale;
+                if (delta > 12.0F) continue;
+                float w = (float) Math.exp(-delta);
+                float sWy = Math.max(waterLevel, lerp(fp.waterY[i - 1], fp.waterY[i], t));
+                wSum += w;
+                wySum += w * sWy;
+            }
+            if (wSum > 0.0F) {
+                float blend = NoiseUtil.clamp((bestDist - 6.0F) / 14.0F, 0.0F, 1.0F);
+                float sb = blend * blend * (3.0F - 2.0F * blend);
+                localWaterY = lerp(localWaterY, wySum / wSum, sb);
+            }
+        }
         float unit = levels.unit;
         float det = detailNoise.compute(rawX, rawZ, 0) - 0.5F;
 
@@ -918,10 +952,12 @@ public final class VoronoiRiverCarver {
             carvedHeight = targetWaterY - bedDepth * depthVar * (0.20F + 0.80F * profile);
             zoneTag = RiverZone.Riverbed;
         } else if (dist < zone2Radius) {
-            // Zone 2: Smooth bank transition from water surface to valley floor
+            // Zone 2: Smooth bank transition from water surface to valley floor.
+            // Keep dry banks strictly above targetWaterY in float precision so near-zero smoothstep
+            // values right outside zone1Radius never round down to levels.water and classify as ocean.
             float t = (dist - zone1Radius) / Math.max(0.5F, zone2Radius - zone1Radius);
             float st = t * t * (3.0F - 2.0F * t);
-            carvedHeight = lerp(targetWaterY, valleyFloorY, st);
+            carvedHeight = Math.max(Math.nextUp(targetWaterY), lerp(targetWaterY, valleyFloorY, st));
             zoneTag = RiverZone.Banks;
         } else if (dist < zone3Radius) {
             // Zone 3: Gentle floodplain terrace
@@ -937,7 +973,7 @@ public final class VoronoiRiverCarver {
             float t = (dist - zone3Radius) / availFade;
             float st = t * t * (3.0F - 2.0F * t);
             float compress = NoiseUtil.clamp((slopeRun / availFade) - 1.0F, 0.0F, 1.0F);
-            float profile = lerp(st, t, compress * 0.95F);
+            float profile = lerp(st, t, compress * 0.85F);
             float gullyAmp = 0.22F * (1.0F - compress);
             float gully = 1.0F + det * gullyAmp * (1.0F - Math.abs(2.0F * t - 1.0F));
             float baseFloor = valleyFloorY + levels.unit * 1.25F;
@@ -1053,20 +1089,25 @@ public final class VoronoiRiverCarver {
                 }
                 // Protect the lake's enclosing rim (rimGuard apron) from TerrainFilters (CliffRelaxation
                 // and Phacelle Erosion) eroding the dry shoreline below targetWaterY and leaving the lake
-                // floating behind stone gasket walls.
-                float rimProtect = Math.max(rw, m >= 0.35F ? NoiseUtil.clamp((m - 0.35F) / 0.45F, 0.0F, 1.0F) : 0.0F);
-                if (rimProtect > 0.01F && cell.height < targetWaterY + levels.unit * 28.0F) {
+                // floating behind stone gasket walls. Taper smoothly all the way to 1.0 at the outer rim
+                // boundary so riverMask never jumps discontinuously into riparian climate calculations.
+                float rwNorm = rw > 0.01F ? (rw - 0.01F) / 0.99F : 0.0F;
+                float rimProtect = Math.max(rwNorm, m >= 0.35F ? NoiseUtil.clamp((m - 0.35F) / 0.45F, 0.0F, 1.0F) : 0.0F);
+                if (rimProtect > 0.0F && cell.height < targetWaterY + levels.unit * 28.0F) {
                     float hFade = 1.0F - NoiseUtil.clamp(
                             (cell.height - (targetWaterY + levels.unit * 12.0F)) / (levels.unit * 16.0F), 0.0F, 1.0F);
                     float effProtect = rimProtect * hFade;
-                    float lakeRimMask;
-                    if (effProtect >= 0.70F) {
-                        lakeRimMask = 0.002F;
-                    } else {
-                        float u = 1.0F - effProtect / 0.70F;
-                        lakeRimMask = 0.002F + (u * u) * 0.15F;
+                    if (effProtect > 0.0F) {
+                        float lakeRimMask;
+                        if (effProtect >= 0.70F) {
+                            lakeRimMask = 0.002F;
+                        } else {
+                            float u = 1.0F - effProtect / 0.70F;
+                            float s = u * u * (3.0F - 2.0F * u);
+                            lakeRimMask = 0.002F + (s * s) * 0.998F;
+                        }
+                        cell.riverMask = Math.min(cell.riverMask, lakeRimMask);
                     }
-                    cell.riverMask = Math.min(cell.riverMask, lakeRimMask);
                 }
             }
             return;

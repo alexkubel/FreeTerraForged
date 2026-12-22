@@ -165,9 +165,10 @@ public record Heightmap(
             weight *= waterFade;
         }
 
-        // Purely additive gentle bias: never overwrites or blats existing macro noise variation
+        // Purely additive gentle bias toward higher (more eroded) valley biomes:
+        // never overwrites or blats existing macro noise variation.
         float boost = weight * MAX_RIPARIAN_EROSION_BOOST;
-        cell.erosion = NoiseUtil.clamp(cell.erosion - boost, -1.0F, 1.0F);
+        cell.erosion = NoiseUtil.clamp(cell.erosion + boost, -1.0F, 1.0F);
     }
 
 	public void applyBiomeRegion(Cell cell, float x, float z) {
@@ -219,9 +220,13 @@ public record Heightmap(
 
         Noise ground = PresetNoiseData.getNoise(noiseLookup, PresetTerrainTypeNoise.GROUND);
         
-        CellPopulator terrainRegions = new RegionSelector(TerrainProvider.generateTerrain(ctx.seed, terrainSettings, regionConfig, levels, noiseLookup));
-        CellPopulator terrainRegionBorders = Populators.makeBorder(ctx.seed, ground, terrainSettings.plains, terrainSettings.steppe, globalVerticalScale);
-        CellPopulator terrainBlend = new RegionLerper(terrainRegionBorders, terrainRegions);
+        RegionSelector terrainRegions = new RegionSelector(TerrainProvider.generateTerrain(ctx.seed, terrainSettings, regionConfig, levels, noiseLookup));
+        // Preserve the 5 seed draws formerly consumed by Populators.makeBorder so continent,
+        // climate, and ocean noise seeds remain unchanged for existing world seeds.
+        for (int i = 0; i < 5; i++) {
+            ctx.seed.next();
+        }
+        CellPopulator terrainBlend = new RegionLerper(terrainRegions);
         CellPopulator mountains;
         if (general.mountainVariety > 0.0F) {
         	float variety = general.mountainVariety;
