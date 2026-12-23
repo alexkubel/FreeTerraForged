@@ -7,6 +7,8 @@ public final class FTFTranslationKeys {
 	public static final String GUI_BUTTON_RENAME = resolve("gui.button.rename");
 	public static final String GUI_TOAST_PRESET_RENAMED = resolve("gui.toast.preset_renamed");
 	public static final String GUI_TOAST_PRESET_CREATED = resolve("gui.toast.preset_created");
+	public static final String GUI_TOAST_PRESET_RECREATED_TITLE = resolve("gui.toast.preset_recreated.title");
+	public static final String GUI_TOAST_PRESET_RECREATED = resolve("gui.toast.preset_recreated");
 	public static final String GUI_SELECT_PRESET_NO_SELECTION = resolve("gui.select_preset.no_selection");
 	public static final String GUI_SELECT_PRESET_TEMPLATE_DESC = resolve("gui.select_preset.template_desc");
 	public static final String GUI_SELECT_PRESET_CUSTOM_DESC = resolve("gui.select_preset.custom_desc");
@@ -81,6 +83,7 @@ public final class FTFTranslationKeys {
 	public static final String GUI_SLIDER_CONTINENT_SCALE = resolve("gui.slider.continentScale");
 	public static final String GUI_SLIDER_CONTINENT_JITTER = resolve("gui.slider.continentJitter");
 	public static final String GUI_SLIDER_CONTINENT_SKIPPING = resolve("gui.slider.continentSkipping");
+	public static final String GUI_SLIDER_CONTINENT_SPAWN_RADIUS = resolve("gui.slider.continentSpawnRadius");
 	public static final String GUI_SLIDER_CONTINENT_SIZE_VARIANCE = resolve("gui.slider.continentSizeVariance");
 	public static final String GUI_SLIDER_CONTINENT_NOISE_OCTAVES = resolve("gui.slider.continentNoiseOctaves");
 	public static final String GUI_SLIDER_CONTINENT_NOISE_GAIN = resolve("gui.slider.continentNoiseGain");
