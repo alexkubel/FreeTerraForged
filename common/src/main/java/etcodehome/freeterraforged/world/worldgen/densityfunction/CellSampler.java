@@ -30,6 +30,7 @@ import etcodehome.freeterraforged.world.worldgen.cell.terrain.TerrainCategory;
 import etcodehome.freeterraforged.world.worldgen.cell.terrain.TerrainType;
 import etcodehome.freeterraforged.world.worldgen.noise.NoiseUtil;
 import etcodehome.freeterraforged.world.worldgen.perf.WorldgenPerfTracker;
+import etcodehome.freeterraforged.world.worldgen.search.PointFilterGrid;
 import etcodehome.freeterraforged.world.worldgen.util.PosUtil;
 
 public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, DensityFunction fallback) implements MarkerFunction.Mapped {
@@ -52,6 +53,39 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, Den
 		return WorldgenThreadCaches.current().cellSampler2d.getAndUpdate(lookup, blockX, blockZ, sampleClimate);
 	}
 
+	/** Check all nested scopes so locate and preview queries keep their own source. */
+	public static boolean hasLookupOverride(WorldLookup lookup) {
+		for (LookupFrame frame = LOOKUP_OVERRIDE.get(); frame != null; frame = frame.previous) {
+			if (frame.owner == lookup) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Return the filtered climate cell at a coastal candidate without materializing a whole region.
+	 * Bounded queries keep their own source, including when a different lookup is on top of the scope stack.
+	 */
+	public static Cell getCoastalCell(WorldLookup lookup, int blockX, int blockZ) {
+		var context = lookup.getContext();
+		if (context == null || context.filteredChunkCache == null || hasLookupOverride(lookup)) {
+			return getCachedOrLookup(lookup, blockX, blockZ, true);
+		}
+		Cell cached = context.filteredChunkCache.getExistingFilteredCell(blockX, blockZ);
+		if (cached != null) {
+			return cached;
+		}
+		long ownerId = lookup.cacheGenerationId();
+		long packedPos = PosUtil.pack(blockX, blockZ);
+		WorldgenThreadCaches.CoastalCellCache coastalCache = WorldgenThreadCaches.current().coastalCellCache;
+		Cell pointCached = coastalCache.getIfPresent(ownerId, packedPos);
+		if (pointCached != null) {
+			return pointCached;
+		}
+		return coastalCache.put(ownerId, packedPos, PointFilterGrid.sampleCoastal(context, blockX, blockZ));
+	}
+
 	/**
 	 * Installs a worker-thread-local authoritative cell source for a bounded query.
 	 *
@@ -71,6 +105,20 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, Den
 	@FunctionalInterface
 	public interface LookupOverride {
 		@Nullable Cell lookup(int blockX, int blockZ, boolean sampleClimate);
+
+		/** Return the filtered quart minimum, or MIN_VALUE to use the ordinary world lookup. */
+		default int minimumSurfaceY(int blockX, int blockZ) {
+			return Integer.MIN_VALUE;
+		}
+	}
+
+	public static int scopedMinimumSurfaceY(WorldLookup owner, int blockX, int blockZ) {
+		for (LookupFrame frame = LOOKUP_OVERRIDE.get(); frame != null; frame = frame.previous) {
+			if (frame.owner == owner) {
+				return frame.lookup.minimumSurfaceY(blockX, blockZ);
+			}
+		}
+		return Integer.MIN_VALUE;
 	}
 
 	public static final class LookupScope implements AutoCloseable {
@@ -120,7 +168,7 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, Den
 		Cell[] grid
 	) {
 		Cache2d cache = WorldgenThreadCaches.current().cellSampler2d;
-		cache.ensureOwner(lookup);
+		cache.beginGridUpdate(lookup);
 		int minBorder = border - 1;
 		int maxBorder = border + chunkSize;
 		for (int dz = 0; dz < totalSize; dz++) {
@@ -191,11 +239,12 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, Den
 			java.util.Arrays.fill(this.tableValid, false);
 		}
 
-		void ensureOwner(WorldLookup lookup) {
+		void beginGridUpdate(WorldLookup lookup) {
+			// Grid writes can reuse the last lookup's mutable cell. Recheck its table key on the next read.
+			this.valid = false;
 			long lookupId = lookup.cacheGenerationId();
 			if (this.lastLookupId != lookupId) {
 				this.lastLookupId = lookupId;
-				this.valid = false;
 				java.util.Arrays.fill(this.tableValid, false);
 			}
 		}
@@ -504,7 +553,7 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, Den
 						);
 						float cliffMag = NoiseUtil.lerp(0.42F, ReferenceWeirdness.PEAK_MAGNITUDE, cliffT);
 						float mag = Math.min(Math.max(Math.abs(w), cliffMag), ReferenceWeirdness.PEAK_MAGNITUDE);
-						float sign = w != 0.0F ? Math.signum(w) : (cell.macroBiomeId >= 0.5F ? 1.0F : -1.0F);
+						float sign = w != 0.0F ? Math.signum(w) : (cell.weirdnessVariant >= 0.0F ? 1.0F : -1.0F);
 						return sign * mag;
 					}
 					boolean isCoast = !isMountain && cell.terrain != TerrainType.MUSHROOM_FIELDS && (
@@ -525,11 +574,16 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, Den
 				return w;
 			}
 		},
+		/**
+		 * Legacy compatibility field kept for pre-1.0.0079 datapacks that still define
+		 * {@code freeterraforged:cell} density functions referencing {@code "biome_region"}.
+		 */
+		@Deprecated
 		BIOME_REGION("biome_region") {
-			
+
 			@Override
 			public float read(Cell cell, Heightmap heightmap) {
-				return cell.biomeRegionId;
+				return 0.0F;
 			}
 		},
 		TEMPERATURE("temperature") {
