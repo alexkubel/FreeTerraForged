@@ -149,6 +149,8 @@
   "freeterraforged.gui.button.smoothLayerDecorator.tooltip": "调整雪层等层状方块的高度，使其贴合地形。",
   "freeterraforged.gui.button.snowCoversSmallPlants": "积雪覆盖小型植物",
   "freeterraforged.gui.button.snowCoversSmallPlants.tooltip": "需要启用“平滑层状方块修饰”。平滑后的积雪超过一层时，生成过程中会用雪替换小型花草并将其移除。若要让植物保留在雪中，请安装 Snow! Real Magic 等积雪分层模组。",
+  "freeterraforged.gui.button.snowUnderLeaves": "树叶下积雪",
+  "freeterraforged.gui.button.snowUnderLeaves.tooltip": "允许在积雪生物群系中于树木和灌木树叶下方的地面上生成积雪。",
   "freeterraforged.gui.button.spawnType": "出生点位置",
   "freeterraforged.gui.button.spawnType.tooltip": "选择将出生点设在 X=0、Z=0 附近，还是最近大陆的中心。",
   "freeterraforged.gui.button.stoneErosion": "侵蚀面使用普通石头",
@@ -204,6 +206,7 @@
   "freeterraforged.gui.label.previewSpawn": "出生点：",
   "freeterraforged.gui.label.previewTerrain": "地形：",
   "freeterraforged.gui.label.properties": "世界属性",
+  "freeterraforged.gui.label.snow": "积雪",
   "freeterraforged.gui.label.steppe": "干草原",
   "freeterraforged.gui.label.scree.thresholds": "侵蚀地表坡度阈值",
   "freeterraforged.gui.label.temperature": "温度",
@@ -805,5 +808,10 @@
   "freeterraforged.gui.button.river.waterfalls": "启用瀑布",
   "freeterraforged.gui.button.river.waterfalls.tooltip": "将陡峭河段转化为带跌水潭、巨石和苔石的阶梯瀑布。",
   "freeterraforged.gui.button.river.waterfalls.tall": "高崖瀑布",
-  "freeterraforged.gui.button.river.waterfalls.tall.tooltip": "在高耸山崖上添加一落千丈的悬崖瀑布溪流。"
+  "freeterraforged.gui.button.river.waterfalls.tall.tooltip": "在高耸山崖上添加一落千丈的悬崖瀑布溪流。",
+  "freeterraforged.gui.label.reflowing": "Reflowing Core",
+  "freeterraforged.gui.button.river.reflowing.rivers": "塑造河流",
+  "freeterraforged.gui.button.river.reflowing.rivers.tooltip": "由 Reflowing Core 沿河道雕刻河流，包括河岸、沙洲与峡谷。关闭则保留 FTF 自己的河流。",
+  "freeterraforged.gui.button.river.reflowing.waterfalls": "塑造瀑布河流",
+  "freeterraforged.gui.button.river.reflowing.waterfalls.tooltip": "带有瀑布的河流也由 Reflowing Core 雕刻。关闭则保留 FTF 自己的瀑布。"
 }

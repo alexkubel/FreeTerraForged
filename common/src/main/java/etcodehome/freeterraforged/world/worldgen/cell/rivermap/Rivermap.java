@@ -14,13 +14,21 @@ public class Rivermap implements ExpiringEntry {
     private final int z;
     @Nullable
     private final VoronoiRiverCarver voronoiCarver;
+    /** The rivers another mod carves along their courses; this map's own carver then holds the lakes and the rivers FTF keeps. */
+    @Nullable
+    private final HydrologyGraph handedOverRivers;
     private volatile long timestamp;
 
     public Rivermap(int x, int z, @Nullable VoronoiRiverCarver voronoiCarver) {
+        this(x, z, voronoiCarver, null);
+    }
+
+    public Rivermap(int x, int z, @Nullable VoronoiRiverCarver voronoiCarver, @Nullable HydrologyGraph handedOverRivers) {
         this.timestamp = System.currentTimeMillis();
         this.x = x;
         this.z = z;
         this.voronoiCarver = voronoiCarver;
+        this.handedOverRivers = handedOverRivers;
     }
 
     public static Rivermap empty(int x, int z) {
@@ -29,12 +37,21 @@ public class Rivermap implements ExpiringEntry {
 
     @Nullable
     public HydrologyGraph getHydrologyGraph() {
+        // (whoever asks where the rivers are is told of the handed over ones too: structures, glaciers, /ftf locate)
+        if (this.handedOverRivers != null) {
+            return this.handedOverRivers;
+        }
         return this.voronoiCarver != null ? this.voronoiCarver.getGraph() : null;
     }
 
     @Nullable
     public VoronoiRiverCarver getCarver() {
         return this.voronoiCarver;
+    }
+
+    @Nullable
+    public HydrologyGraph getHandedOverRivers() {
+        return this.handedOverRivers;
     }
 
     public boolean isEmpty() {
@@ -49,6 +66,18 @@ public class Rivermap implements ExpiringEntry {
     public void apply(Cell cell, float x, float z, @Nullable Covered covered) {
         if (this.voronoiCarver != null) {
             this.voronoiCarver.apply(cell, x, z, covered);
+        }
+    }
+
+    public void applyBatch(Cell[] cells, float[] xs, float[] zs, int start, int count) {
+        if (this.voronoiCarver != null && count > 0) {
+            this.voronoiCarver.applyBatch(cells, xs, zs, start, count);
+        }
+    }
+
+    public void applyFallMarksBatch(etcodehome.freeterraforged.world.worldgen.glacier.WCell[] cells, float[] xs, float[] zs, int start, int count) {
+        if (this.voronoiCarver != null && count > 0) {
+            this.voronoiCarver.applyFallMarksBatch(cells, xs, zs, start, count);
         }
     }
 

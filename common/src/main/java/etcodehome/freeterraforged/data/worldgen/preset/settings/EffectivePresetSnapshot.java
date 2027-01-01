@@ -206,6 +206,7 @@ public final class EffectivePresetSnapshot {
 		result.add("deltas", delta(settings.deltas));
 		result.add("floodplains", floodplain(settings.floodplains));
 		result.add("waterfalls", waterfall(settings.waterfalls));
+		result.add("reflowing", reflowing(settings.reflowing));
 		return result;
 	}
 
@@ -252,6 +253,13 @@ public final class EffectivePresetSnapshot {
 		JsonObject result = new JsonObject();
 		result.addProperty("enabled", settings.enabled);
 		result.addProperty("tallFalls", settings.tallFalls);
+		return result;
+	}
+
+	private static JsonObject reflowing(RiverSettings.Reflowing settings) {
+		JsonObject result = new JsonObject();
+		result.addProperty("rivers", settings.rivers);
+		result.addProperty("waterfalls", settings.waterfalls);
 		return result;
 	}
 
@@ -334,6 +342,8 @@ public final class EffectivePresetSnapshot {
 		result.addProperty("vanillaLavaSprings", settings.vanillaLavaSprings);
 		result.addProperty("mountainBiomeUsage", settings.mountainBiomeUsage);
 		result.addProperty("volcanoBiomeUsage", settings.volcanoBiomeUsage);
+		result.addProperty("snowCoversSmallPlants", settings.snowCoversSmallPlants);
+		result.addProperty("snowUnderLeaves", settings.snowUnderLeaves);
 		return result;
 	}
 
